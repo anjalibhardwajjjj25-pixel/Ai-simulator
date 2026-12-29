@@ -1,12 +1,39 @@
 import streamlit as st
 import pymongo
 import smtplib
+import bcrypt
+from email.message import EmailMessage
 
 st.set_page_config(
     page_title="AI Career Platform - Signup",
     page_icon="🤖",
     layout="wide"
 )
+
+
+# ---------------- MONGODB CONNECTION ----------------
+
+@st.cache_resource
+def get_database():
+    conn = pymongo.MongoClient(
+        st.secrets["mongo"]["uri"],
+        serverSelectionTimeoutMS=5000
+    )
+
+    conn.admin.command("ping")
+
+    mydb = conn["iter"]
+    table = mydb["user_info"]
+
+    return table
+
+
+try:
+    table = get_database()
+except Exception:
+    st.error("Database connection failed. Please check your configuration.")
+    st.stop()
+
 
 # ---------------- CUSTOM CSS ----------------
 
@@ -25,7 +52,6 @@ header[data-testid="stHeader"] {
     background: transparent;
 }
 
-/* Main heading */
 .signup-title {
     text-align: center;
     font-size: 38px;
@@ -45,7 +71,6 @@ header[data-testid="stHeader"] {
     margin-bottom: 25px;
 }
 
-/* Glass form */
 [data-testid="stForm"] {
     background: rgba(255,255,255,0.06);
     backdrop-filter: blur(15px);
@@ -56,7 +81,6 @@ header[data-testid="stHeader"] {
     box-shadow: 0 8px 32px rgba(0,0,0,0.3);
 }
 
-/* Labels */
 .stTextInput label,
 .stTextArea label,
 .stSelectbox label,
@@ -65,7 +89,6 @@ header[data-testid="stHeader"] {
     font-weight: 600;
 }
 
-/* Input fields */
 .stTextInput input,
 .stTextArea textarea {
     background: rgba(12,16,40,0.8) !important;
@@ -74,7 +97,6 @@ header[data-testid="stHeader"] {
     border-radius: 10px !important;
 }
 
-/* Dropdown */
 .stSelectbox div[data-baseweb="select"] > div {
     background: rgba(12,16,40,0.9);
     color: white;
@@ -82,7 +104,6 @@ header[data-testid="stHeader"] {
     border-radius: 10px;
 }
 
-/* Signup button */
 .stFormSubmitButton button {
     width: 100%;
     height: 50px;
@@ -112,6 +133,7 @@ st.markdown("""
 <div class="signup-title">
     🤖 AI CAREER PLATFORM
 </div>
+
 <div class="signup-subtitle">
     CREATE YOUR ACCOUNT • START YOUR JOURNEY
 </div>
@@ -147,11 +169,13 @@ with center:
         with col2:
             t5 = st.text_area("🏠 ADDRESS")
             t6 = st.text_area("🎓 COLLEGE NAME")
+
             t7 = st.selectbox(
                 "📝 COURSE",
                 ['B.Tech', 'M.Tech', 'BCA', 'MCA',
                  'BBA', 'MBA', 'other']
             )
+
             t8 = st.slider("🎯 SEMESTER", 1, 8)
 
         t9 = st.selectbox(
@@ -170,53 +194,126 @@ with center:
         submitted = st.form_submit_button("📝 SIGN UP")
 
 
-# ---------------- MONGODB AND EMAIL ----------------
+# ---------------- SIGNUP VERIFICATION ----------------
 
 if submitted:
 
-    try:
-        conn = pymongo.MongoClient(
-            "mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=2000&appName=mongosh+2.9.2"
-        )
+    username = t1.strip()
+    email_address = t3.strip().lower()
 
-        mydb = conn["iter"]
-        table = mydb["user_info"]
+    if not all([
+        username, t2, email_address, t4.strip(),
+        t5.strip(), t6.strip()
+    ]):
+        st.warning("Please fill in all required fields.")
 
-        table.insert_one({
-            "user_name": t1,
-            "password": t2,
-            "email": t3,
-            "mobile": t4,
-            "address": t5,
-            "college_name": t6,
-            "course": t7,
-            "semester": t8,
-            "profession": t9,
-            "domain": t10
-        })
+    elif len(t2) < 8:
+        st.warning("Password must contain at least 8 characters.")
 
-        st.success("Account created successfully!")
+    elif len(t2.encode("utf-8")) > 72:
+        st.warning("Password must not exceed 72 bytes.")
+
+    elif "@" not in email_address or "." not in email_address.split("@")[-1]:
+        st.warning("Please enter a valid email address.")
+
+    else:
 
         try:
-            email = st.secrets["EMAIL"]
-            password = st.secrets["EMAIL_PASSWORD"]
 
-            with smtplib.SMTP("smtp.gmail.com", 587, timeout=20) as server:
-                server.ehlo()
-                server.starttls()
-                server.ehlo()
-                server.login(email, password)
+            # Check duplicate username or email
+            existing_user = table.find_one({
+                "$or": [
+                    {"user_name": username},
+                    {"email": email_address}
+                ]
+            })
 
-                server.sendmail(
-                    email,
-                    t3,
-                    "Subject: Signup Successful\n\nHello! Your signup was successful."
+            if existing_user:
+                st.error(
+                    "Username or email already registered. Please use another."
                 )
 
-            st.success("Confirmation email sent successfully!")
+            else:
 
-        except Exception as e:
-            st.warning(f"Account created, but email could not be sent: {e}")
+                # ---------------- PASSWORD HASHING ----------------
 
-    except Exception as e:
-        st.error(f"Signup error: {e}")
+                hashed_password = bcrypt.hashpw(
+                    t2.encode("utf-8"),
+                    bcrypt.gensalt()
+                ).decode("utf-8")
+
+                # ---------------- SAVE USER ----------------
+
+                user_data = {
+                    "user_name": username,
+                    "password": hashed_password,
+                    "email": email_address,
+                    "mobile": t4.strip(),
+                    "address": t5.strip(),
+                    "college_name": t6.strip(),
+                    "course": t7,
+                    "semester": t8,
+                    "profession": t9,
+                    "domain": t10
+                }
+
+                table.insert_one(user_data)
+
+                st.success("Account created successfully! 🎉")
+
+                # ---------------- SEND CONFIRMATION EMAIL ----------------
+
+                try:
+
+                    sender_email = st.secrets["EMAIL"]
+                    sender_password = st.secrets["EMAIL_PASSWORD"]
+
+                    msg = EmailMessage()
+
+                    msg["Subject"] = "AI Career Platform - Signup Successful"
+                    msg["From"] = sender_email
+                    msg["To"] = email_address
+
+                    msg.set_content(
+                        f"""
+Hello {username}!
+
+Your account has been created successfully.
+
+Welcome to AI Career Platform.
+
+You can now sign in and start your learning journey.
+
+Thank you!
+AI Career Platform Team
+"""
+                    )
+
+                    with smtplib.SMTP(
+                        "smtp.gmail.com", 587, timeout=20
+                    ) as server:
+
+                        server.ehlo()
+                        server.starttls()
+                        server.ehlo()
+
+                        server.login(
+                            sender_email,
+                            sender_password
+                        )
+
+                        server.send_message(msg)
+
+                    st.success(
+                        "Confirmation email sent successfully! 📧"
+                    )
+
+                except Exception:
+                    st.warning(
+                        "Account created successfully, but confirmation email could not be sent. Please check email configuration."
+                    )
+
+        except Exception:
+            st.error(
+                "Signup failed. Please check your database connection and try again."
+            )

@@ -12,7 +12,6 @@ st.set_page_config(
 st.markdown("""
 <style>
 
-/* Background */
 .stApp {
     background:
         radial-gradient(circle at 15% 15%, #30205b, transparent 40%),
@@ -25,7 +24,6 @@ header[data-testid="stHeader"] {
     background: transparent;
 }
 
-/* Main heading */
 .result-title {
     text-align: center;
     font-size: 38px;
@@ -38,7 +36,6 @@ header[data-testid="stHeader"] {
     margin-top: 25px;
 }
 
-/* Subtitle */
 .result-subtitle {
     text-align: center;
     color: #c7c5dc;
@@ -46,7 +43,6 @@ header[data-testid="stHeader"] {
     margin-bottom: 30px;
 }
 
-/* Score cards */
 [data-testid="stMetric"] {
     background: rgba(255,255,255,0.06);
     backdrop-filter: blur(15px);
@@ -72,7 +68,6 @@ header[data-testid="stHeader"] {
     font-weight: bold;
 }
 
-/* Glass containers */
 .glass-card {
     background: rgba(255,255,255,0.06);
     backdrop-filter: blur(15px);
@@ -83,14 +78,12 @@ header[data-testid="stHeader"] {
     box-shadow: 0 8px 32px rgba(0,0,0,0.3);
 }
 
-/* Section headings */
 .section-title {
     color: #48d8ff;
     font-size: 23px;
     font-weight: bold;
 }
 
-/* Performance heading */
 .performance-title {
     font-size: 30px;
     font-weight: 900;
@@ -99,14 +92,12 @@ header[data-testid="stHeader"] {
     text-shadow: 0 0 15px rgba(72,216,255,0.4);
 }
 
-/* Summary text */
 .summary-text {
     color: #ded9ef;
     font-size: 17px;
     line-height: 2;
 }
 
-/* Back button */
 .stButton > button {
     width: 100%;
     height: 52px;
@@ -140,8 +131,13 @@ if not st.session_state.get("user", False):
 
 # ---------------- GET SCORES ----------------
 
-interview_score = st.session_state.get("interview_score", 0)
-resume_score = st.session_state.get("resume_score", 0)
+interview_score = float(
+    st.session_state.get("interview_score", 0)
+)
+
+resume_score = float(
+    st.session_state.get("resume_score", 0)
+)
 
 overall_score = (interview_score + resume_score) / 2
 
@@ -332,6 +328,7 @@ st.markdown("""
 col1, col2 = st.columns(2)
 
 with col1:
+
     st.markdown("""
     <div class="glass-card">
         <div style="color:#48D8FF;font-size:20px;font-weight:bold;">
@@ -341,13 +338,16 @@ with col1:
     """, unsafe_allow_html=True)
 
     st.progress(
-        max(0.0, min(100.0, float(interview_score))) / 100
+        max(0.0, min(100.0, interview_score)) / 100
     )
 
-    st.write(f"Interview Score: **{interview_score:.2f}%**")
+    st.write(
+        f"Interview Score: **{interview_score:.2f}%**"
+    )
 
 
 with col2:
+
     st.markdown("""
     <div class="glass-card">
         <div style="color:#48D8FF;font-size:20px;font-weight:bold;">
@@ -357,30 +357,62 @@ with col2:
     """, unsafe_allow_html=True)
 
     st.progress(
-        max(0.0, min(100.0, float(resume_score))) / 100
+        max(0.0, min(100.0, resume_score)) / 100
     )
 
-    st.write(f"Resume Score: **{resume_score:.2f}%**")
+    st.write(
+        f"Resume Score: **{resume_score:.2f}%**"
+    )
 
 
 # ---------------- OVERALL ASSESSMENT ----------------
 
-st.markdown(f"""
-<div class="glass-card">
-    <div class="section-title">
+st.html(f"""
+<div style="
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(139,92,246,0.35);
+    border-radius: 20px;
+    padding: 25px;
+    margin: 15px 0;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+">
+
+    <div style="
+        color: #48D8FF;
+        font-size: 23px;
+        font-weight: bold;
+        margin-bottom: 20px;
+    ">
         ⭐ Overall Assessment
     </div>
 
-    <div class="summary-text">
-        Interview Score: <b>{interview_score:.2f}%</b><br>
-        Resume Score: <b>{resume_score:.2f}%</b><br>
-        Overall Score:
-        <b style="color:#48D8FF;">
-            {overall_score:.2f}%
-        </b>
+    <div style="
+        color: #ded9ef;
+        font-size: 17px;
+        line-height: 2;
+    ">
+
+        <p>
+            Interview Score:
+            <b>{interview_score:.2f}%</b>
+        </p>
+
+        <p>
+            Resume Score:
+            <b>{resume_score:.2f}%</b>
+        </p>
+
+        <p>
+            Overall Score:
+            <b style="color:#48D8FF;font-size:22px;">
+                {overall_score:.2f}%
+            </b>
+        </p>
+
     </div>
+
 </div>
-""", unsafe_allow_html=True)
+""")
 
 
 # ---------------- BACK TO DASHBOARD ----------------

@@ -156,20 +156,15 @@ header[data-testid="stHeader"] {
 # ---------------- LOGIN CHECK ----------------
 
 if st.session_state.get("user", False):
-    pass
+    p1 = st.session_state["user"]
 else:
     st.error("First Login !!!")
     st.stop()
 
-p1 = st.session_state['user']
-p2 = st.session_state['password']
-
 
 # ---------------- MONGODB CONNECTION ----------------
 
-conn = pymongo.MongoClient(
-    "mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=2000&appName=mongosh+2.9.2"
-)
+conn = pymongo.MongoClient(st.secrets["mongo"]["***REMOVED***ser:anjalibhardwaj2526@cluster0.uem1qrf.mongodb.net/"])
 
 mydb = conn["iter"]
 table = mydb["user_info"]
@@ -268,8 +263,7 @@ def edit():
 if c1.button("👤 PROFILE", use_container_width=True):
 
     res = table.find_one({
-        "user_name": p1,
-        "password": p2
+        "user_name": p1
     })
 
     if res:

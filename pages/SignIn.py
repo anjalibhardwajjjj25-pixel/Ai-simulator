@@ -1,5 +1,6 @@
 import streamlit as st
 import pymongo
+import bcrypt
 
 st.set_page_config(
     page_title="Sign In",
@@ -9,12 +10,25 @@ st.set_page_config(
 
 # ---------------- MONGODB CONNECTION ----------------
 
-conn = pymongo.MongoClient(
-    "mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=2000&appName=mongosh+2.9.2"
-)
+@st.cache_resource
+def get_database():
+    conn = pymongo.MongoClient(
+        st.secrets["mongo"]["uri"],
+        serverSelectionTimeoutMS=5000
+    )
 
-mydb = conn["iter"]
-table = mydb["user_info"]
+    conn.admin.command("ping")
+
+    mydb = conn["iter"]
+    table = mydb["user_info"]
+
+    return table
+
+try:
+    table = get_database()
+except Exception as e:
+    st.error("Database connection failed. Please try again later.")
+    st.stop()
 
 
 # ---------------- GLASSMORPHISM CSS ----------------
@@ -22,7 +36,6 @@ table = mydb["user_info"]
 st.markdown("""
 <style>
 
-/* Full screen background */
 html, body, [data-testid="stAppViewContainer"] {
     min-height: 100%;
     background: #080b20 !important;
@@ -37,19 +50,16 @@ html, body, [data-testid="stAppViewContainer"] {
     color: white;
 }
 
-/* Remove top header background */
 header[data-testid="stHeader"] {
     background: transparent !important;
 }
 
-/* Full page spacing */
 .block-container {
     max-width: 100% !important;
     padding-top: 1rem !important;
     padding-bottom: 2rem !important;
 }
 
-/* Main heading */
 .login-title {
     text-align: center;
     font-size: 38px;
@@ -60,7 +70,6 @@ header[data-testid="stHeader"] {
     margin-bottom: 8px;
 }
 
-/* Subtitle */
 .login-subtitle {
     text-align: center;
     color: #b9b5d5;
@@ -68,7 +77,6 @@ header[data-testid="stHeader"] {
     margin-bottom: 25px;
 }
 
-/* Actual Streamlit glass container */
 .st-key-login_card {
     background: rgba(255, 255, 255, 0.07);
     backdrop-filter: blur(18px);
@@ -79,7 +87,6 @@ header[data-testid="stHeader"] {
     box-shadow: 0 0 30px rgba(130, 70, 255, 0.2);
 }
 
-/* Welcome heading */
 .welcome-heading {
     text-align: center;
     font-size: 30px;
@@ -88,19 +95,15 @@ header[data-testid="stHeader"] {
     text-shadow: 0 0 12px #874bff;
 }
 
-/* Description */
 .welcome-text {
     text-align: center;
     color: #aaa5c7;
     margin-bottom: 25px;
 }
 
-/* Input labels */
 .stTextInput label {
     color: #e5dcff !important;
 }
-
-/* Same design for username and password fields */
 
 [data-testid="stTextInput"] div[data-baseweb="input"] {
     background: #21183d !important;
@@ -110,7 +113,6 @@ header[data-testid="stHeader"] {
     box-shadow: none !important;
 }
 
-/* Typed text */
 [data-testid="stTextInput"] input {
     background: transparent !important;
     color: #ffffff !important;
@@ -120,13 +122,11 @@ header[data-testid="stHeader"] {
     caret-color: white !important;
 }
 
-/* Placeholder */
 [data-testid="stTextInput"] input::placeholder {
     color: #aaa0c5 !important;
     opacity: 1 !important;
 }
 
-/* Eye icon button */
 [data-testid="stTextInput"] div[data-baseweb="input"] button {
     background: transparent !important;
     border: none !important;
@@ -135,25 +135,21 @@ header[data-testid="stHeader"] {
     border-radius: 0 !important;
 }
 
-/* Eye icon */
 [data-testid="stTextInput"] button svg {
     color: white !important;
     fill: none !important;
 }
 
-/* Focus effect */
 [data-testid="stTextInput"] div[data-baseweb="input"]:focus-within {
     border: 1.5px solid #c084fc !important;
     box-shadow: 0 0 12px rgba(168, 85, 247, 0.4) !important;
 }
 
-/* Input focus */
 .stTextInput input:focus {
     border: 1px solid #b56cff !important;
     box-shadow: 0 0 12px #874bff !important;
 }
 
-/* Sign in button */
 .stButton button {
     width: 100%;
     border: none;
@@ -166,14 +162,12 @@ header[data-testid="stHeader"] {
     transition: 0.3s;
 }
 
-/* Button hover */
 .stButton button:hover {
     transform: translateY(-3px);
     box-shadow: 0 0 25px #a855f7;
     color: white;
 }
 
-/* Footer */
 .footer-text {
     text-align: center;
     color: #aaa5c7;
@@ -204,7 +198,6 @@ left, center, right = st.columns([1, 1.2, 1])
 
 with center:
 
-    # Real Streamlit container instead of separate HTML divs
     with st.container(key="login_card"):
 
         st.markdown("""
@@ -217,12 +210,12 @@ with center:
         </div>
         """, unsafe_allow_html=True)
 
-        t1 = st.text_input(
+        username = st.text_input(
             "👤 USER NAME",
             placeholder="Enter your username"
         )
 
-        t2 = st.text_input(
+        password = st.text_input(
             "🔒 PASSWORD",
             type="password",
             placeholder="Enter your password"
@@ -230,26 +223,46 @@ with center:
 
         if st.button("🚀 SIGN IN"):
 
-            if not t1.strip() or not t2:
+            if not username.strip() or not password:
                 st.warning("Please enter both username and password.")
 
             else:
-                res = table.find_one({
-                    "user_name": t1.strip(),
-                    "password": t2
-                })
+                try:
+                    user = table.find_one({
+                        "user_name": username.strip()
+                    })
 
-                if res:
-                    st.session_state["user"] = res["user_name"]
-                    st.session_state["password"] = res["password"]
+                    if user and user.get("password"):
 
-                    st.switch_page("pages/profile.py")
+                        stored_password = user["password"]
 
-                else:
-                    st.error("Invalid username or password.")
+                        # Verify bcrypt hashed password
+                        try:
+                            password_match = bcrypt.checkpw(
+                                password.encode("utf-8"),
+                                stored_password.encode("utf-8")
+                            )
+                        except (ValueError, TypeError):
+                            password_match = False
+
+                        if password_match:
+
+                            st.session_state["user"] = user["user_name"]
+
+                            st.success("Login successful! Welcome back.")
+
+                            st.switch_page("pages/profile.py")
+
+                        else:
+                            st.error("Invalid username or password.")
+
+                    else:
+                        st.error("Invalid username or password.")
+
+                except Exception:
+                    st.error("Something went wrong. Please try again.")
 
 
-    # Footer
     st.markdown("""
     <div class="footer-text">
         ✨ AI-powered learning starts here ✨

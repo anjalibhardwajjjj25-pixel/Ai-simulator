@@ -6,3 +6,5 @@ matplotlib
 scikit-learn
 PyPDF2
 python-docx
+bcrypt
+plotly

@@ -149,9 +149,7 @@ if not st.session_state.get("user", False):
 
 # ---------------- MONGODB CONNECTION ----------------
 
-conn = pymongo.MongoClient(
-    "mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=2000&appName=mongosh+2.9.2"
-)
+conn = pymongo.MongoClient(st.secrets["mongo"]["***REMOVED***ser:anjalibhardwaj2526@cluster0.uem1qrf.mongodb.net/"])
 
 mydb = conn["iter"]
 table = mydb["user_info"]
