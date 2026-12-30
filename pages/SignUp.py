@@ -2,6 +2,7 @@ import streamlit as st
 import pymongo
 import smtplib
 import bcrypt
+import ssl
 from email.message import EmailMessage
 
 st.set_page_config(
@@ -265,8 +266,23 @@ if submitted:
 
                 try:
 
-                    sender_email = st.secrets["EMAIL"]
-                    sender_password = st.secrets["EMAIL_PASSWORD"]
+                    if "EMAIL" not in st.secrets:
+                        raise ValueError(
+                            "EMAIL is missing from Streamlit Cloud Secrets."
+                        )
+
+                    if "EMAIL_PASSWORD" not in st.secrets:
+                        raise ValueError(
+                            "EMAIL_PASSWORD is missing from Streamlit Cloud Secrets."
+                        )
+
+                    sender_email = st.secrets["EMAIL"].strip()
+                    sender_password = st.secrets["EMAIL_PASSWORD"].strip()
+
+                    if not sender_email or not sender_password:
+                        raise ValueError(
+                            "Email address or App Password is empty."
+                        )
 
                     msg = EmailMessage()
 
@@ -289,12 +305,16 @@ AI Career Platform Team
 """
                     )
 
+                    context = ssl.create_default_context()
+
                     with smtplib.SMTP(
-                        "smtp.gmail.com", 587, timeout=20
+                        "smtp.gmail.com",
+                        587,
+                        timeout=30
                     ) as server:
 
                         server.ehlo()
-                        server.starttls()
+                        server.starttls(context=context)
                         server.ehlo()
 
                         server.login(
@@ -308,9 +328,21 @@ AI Career Platform Team
                         "Confirmation email sent successfully! 📧"
                     )
 
-                except Exception:
+                except smtplib.SMTPAuthenticationError:
                     st.warning(
-                        "Account created successfully, but confirmation email could not be sent. Please check email configuration."
+                        "Account created, but Gmail authentication failed. "
+                        "Check EMAIL and EMAIL_PASSWORD in Streamlit Secrets. "
+                        "Use a Google App Password, not your normal Gmail password."
+                    )
+
+                except smtplib.SMTPException as e:
+                    st.warning(
+                        f"Account created, but Gmail SMTP error occurred: {e}"
+                    )
+
+                except Exception as e:
+                    st.warning(
+                        f"Account created, but email could not be sent: {e}"
                     )
 
         except Exception:

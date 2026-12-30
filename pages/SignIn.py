@@ -24,10 +24,13 @@ def get_database():
 
     return table
 
+
 try:
     table = get_database()
 except Exception as e:
-    st.error("Database connection failed. Please try again later.")
+    st.error(
+        f"Database connection failed: {type(e).__name__}: {e}"
+    )
     st.stop()
 
 
@@ -236,13 +239,14 @@ with center:
 
                         stored_password = user["password"]
 
-                        # Verify bcrypt hashed password
-                        try:
+                        if isinstance(stored_password, str):
+
                             password_match = bcrypt.checkpw(
                                 password.encode("utf-8"),
                                 stored_password.encode("utf-8")
                             )
-                        except (ValueError, TypeError):
+
+                        else:
                             password_match = False
 
                         if password_match:
@@ -259,8 +263,10 @@ with center:
                     else:
                         st.error("Invalid username or password.")
 
-                except Exception:
-                    st.error("Something went wrong. Please try again.")
+                except Exception as e:
+                    st.error(
+                        f"Login error: {type(e).__name__}: {e}"
+                    )
 
 
     st.markdown("""

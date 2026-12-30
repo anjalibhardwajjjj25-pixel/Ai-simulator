@@ -1,7 +1,7 @@
 import streamlit as st
 import pymongo
 import html
-import textwrap 
+import bcrypt
 
 # ---------------- PAGE CONFIG ----------------
 
@@ -16,7 +16,6 @@ st.set_page_config(
 st.markdown("""
 <style>
 
-/* Background */
 .stApp {
     background:
         radial-gradient(circle at 15% 15%, #30205b, transparent 40%),
@@ -25,12 +24,10 @@ st.markdown("""
     color: white;
 }
 
-/* Header */
 header[data-testid="stHeader"] {
     background: transparent;
 }
 
-/* Main heading */
 .dashboard-title {
     text-align: center;
     font-size: 38px;
@@ -43,7 +40,6 @@ header[data-testid="stHeader"] {
     margin-top: 25px;
 }
 
-/* Subtitle */
 .dashboard-subtitle {
     text-align: center;
     color: #c7c5dc;
@@ -51,7 +47,6 @@ header[data-testid="stHeader"] {
     margin-bottom: 30px;
 }
 
-/* Glass cards */
 .glass-card {
     background: rgba(255,255,255,0.06);
     backdrop-filter: blur(15px);
@@ -70,7 +65,6 @@ header[data-testid="stHeader"] {
     box-shadow: 0 0 20px rgba(139,92,246,0.3);
 }
 
-/* Profile heading */
 .profile-heading {
     color: #48d8ff;
     font-size: 23px;
@@ -78,7 +72,6 @@ header[data-testid="stHeader"] {
     margin-bottom: 15px;
 }
 
-/* Welcome text */
 .welcome-text {
     color: #48d8ff;
     font-size: 20px;
@@ -86,7 +79,6 @@ header[data-testid="stHeader"] {
     text-align: center;
 }
 
-/* Profile details */
 .profile-label {
     color: #48d8ff;
     font-weight: bold;
@@ -98,7 +90,6 @@ header[data-testid="stHeader"] {
     margin: 15px 0;
 }
 
-/* Buttons */
 .stButton > button {
     width: 100%;
     min-height: 48px;
@@ -119,7 +110,6 @@ header[data-testid="stHeader"] {
     border-color: #a77bff;
 }
 
-/* Dialog and forms */
 [data-testid="stDialog"] {
     background: #17152e;
 }
@@ -155,7 +145,7 @@ header[data-testid="stHeader"] {
 
 # ---------------- LOGIN CHECK ----------------
 
-if st.session_state.get("user", False):
+if st.session_state.get("user"):
     p1 = st.session_state["user"]
 else:
     st.error("First Login !!!")
@@ -164,10 +154,30 @@ else:
 
 # ---------------- MONGODB CONNECTION ----------------
 
-conn = pymongo.MongoClient(st.secrets["mongo"]["***REMOVED***ser:anjalibhardwaj2526@cluster0.uem1qrf.mongodb.net/"])
+@st.cache_resource
+def get_database():
 
-mydb = conn["iter"]
-table = mydb["user_info"]
+    conn = pymongo.MongoClient(
+        st.secrets["mongo"]["uri"],
+        serverSelectionTimeoutMS=5000
+    )
+
+    conn.admin.command("ping")
+
+    mydb = conn["iter"]
+    table = mydb["user_info"]
+
+    return table
+
+
+try:
+    table = get_database()
+
+except Exception as e:
+    st.error(
+        f"Database connection failed: {type(e).__name__}: {e}"
+    )
+    st.stop()
 
 
 # ---------------- DASHBOARD HEADING ----------------
@@ -193,8 +203,6 @@ st.markdown(
 st.markdown("<br>", unsafe_allow_html=True)
 
 c1, c2, c3, c4 = st.columns(4, gap="medium")
-
-
 # ---------------- EDIT PROFILE ----------------
 
 @st.dialog("✨ Edit Profile")
@@ -213,62 +221,76 @@ def edit():
             unsafe_allow_html=True
         )
 
-        t1 = st.text_input("USERNAME", value=i["user_name"])
+        t1 = st.text_input("USERNAME", value=i.get("user_name", ""))
         t2 = st.text_input("NEW PASSWORD", type="password")
-        t3 = st.text_input("EMAIL ID", value=i["email"])
-        t4 = st.text_input("MOBILE NUMBER", value=i["mobile"])
-        t5 = st.text_input("ADDRESS", value=i["address"])
-        t6 = st.text_input("COLLEGE", value=i["college_name"])
-        t7 = st.text_input("COURSE", value=i["course"])
-        t8 = st.text_input("SEMESTER", value=str(i["semester"]))
-        t9 = st.text_input("PROFESSION", value=i["profession"])
-        t10 = st.text_input("DOMAIN", value=i["domain"])
+        t3 = st.text_input("EMAIL ID", value=i.get("email", ""))
+        t4 = st.text_input("MOBILE NUMBER", value=i.get("mobile", ""))
+        t5 = st.text_input("ADDRESS", value=i.get("address", ""))
+        t6 = st.text_input("COLLEGE", value=i.get("college_name", ""))
+        t7 = st.text_input("COURSE", value=i.get("course", ""))
+        t8 = st.text_input("SEMESTER", value=str(i.get("semester", "")))
+        t9 = st.text_input("PROFESSION", value=i.get("profession", ""))
+        t10 = st.text_input("DOMAIN", value=i.get("domain", ""))
 
         submitted = st.form_submit_button("💾 SAVE CHANGES")
 
         if submitted:
 
-            if not all([t1, t3, t4, t5, t6, t7, t8, t9, t10]):
+            if not all([
+                t1.strip(), t3.strip(), t4.strip(),
+                t5.strip(), t6.strip(), t7.strip(),
+                t8.strip(), t9.strip(), t10.strip()
+            ]):
                 st.error("Please fill all fields!")
 
             else:
 
-                updated_data = {
-                    "user_name": t1,
-                    "email": t3,
-                    "mobile": t4,
-                    "address": t5,
-                    "college_name": t6,
-                    "course": t7,
-                    "semester": t8,
-                    "profession": t9,
-                    "domain": t10
-                }
+                existing_user = table.find_one({
+                    "user_name": t1.strip(),
+                    "_id": {"$ne": i["_id"]}
+                })
 
-                if t2.strip():
-                    updated_data["password"] = t2
+                if existing_user:
+                    st.error("This username is already taken!")
 
-                table.update_one(
-                    {"_id": i["_id"]},
-                    {"$set": updated_data}
-                )
+                else:
 
-                st.session_state["user"] = t1
-                st.success("Profile updated successfully!")
-                st.rerun()
+                    updated_data = {
+                        "user_name": t1.strip(),
+                        "email": t3.strip(),
+                        "mobile": t4.strip(),
+                        "address": t5.strip(),
+                        "college_name": t6.strip(),
+                        "course": t7.strip(),
+                        "semester": t8.strip(),
+                        "profession": t9.strip(),
+                        "domain": t10.strip()
+                    }
+
+                    if t2.strip():
+                        updated_data["password"] = bcrypt.hashpw(
+                            t2.encode("utf-8"),
+                            bcrypt.gensalt()
+                        ).decode("utf-8")
+
+                    table.update_one(
+                        {"_id": i["_id"]},
+                        {"$set": updated_data}
+                    )
+
+                    st.session_state["user"] = t1.strip()
+
+                    st.success("Profile updated successfully!")
+                    st.rerun()
 
 
 # ---------------- PROFILE BUTTON ----------------
 
 if c1.button("👤 PROFILE", use_container_width=True):
 
-    res = table.find_one({
-        "user_name": p1
-    })
+    res = table.find_one({"user_name": p1})
 
     if res:
-
-        # PROFILE HEADING CARD
 
         st.markdown("""
         <div class="glass-card">
@@ -279,8 +301,6 @@ if c1.button("👤 PROFILE", use_container_width=True):
         """, unsafe_allow_html=True)
 
         col1, col2 = st.columns(2, gap="medium")
-
-        # USER DETAILS CARD
 
         with col1:
             st.markdown(f"""
@@ -293,8 +313,6 @@ if c1.button("👤 PROFILE", use_container_width=True):
 </div>
 """, unsafe_allow_html=True)
 
-        # EDUCATION AND CAREER CARD
-
         with col2:
             st.markdown(f"""
 <div class="glass-card">
@@ -306,6 +324,9 @@ if c1.button("👤 PROFILE", use_container_width=True):
     <p class="profile-info"><span class="profile-label">Domain:</span> {html.escape(str(res.get("domain", "")))}</p>
 </div>
 """, unsafe_allow_html=True)
+
+    else:
+        st.error("User not found!")
 
 
 # ---------------- EDIT BUTTON ----------------
@@ -324,5 +345,5 @@ if c3.button("🎯 RESULTS", use_container_width=True):
 
 if c4.button("🚪 LOGOUT", use_container_width=True):
 
-    del st.session_state['user']
+    del st.session_state["user"]
     st.switch_page("index.py")
