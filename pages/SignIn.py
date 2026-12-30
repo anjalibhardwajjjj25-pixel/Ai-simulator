@@ -108,8 +108,10 @@ header[data-testid="stHeader"] {
     color: #e5dcff !important;
 }
 
+/* TEXT BOX BACKGROUND AND TEXT COLOR FIX */
+
 [data-testid="stTextInput"] div[data-baseweb="input"] {
-    background: #21183d !important;
+    background: #ffffff !important;
     border: 1.5px solid #9865ff !important;
     border-radius: 10px !important;
     overflow: hidden !important;
@@ -117,29 +119,30 @@ header[data-testid="stHeader"] {
 }
 
 [data-testid="stTextInput"] input {
-    background: transparent !important;
-    color: #ffffff !important;
-    -webkit-text-fill-color: #ffffff !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
     border: none !important;
     box-shadow: none !important;
-    caret-color: white !important;
+    caret-color: #000000 !important;
 }
 
 [data-testid="stTextInput"] input::placeholder {
-    color: #aaa0c5 !important;
+    color: #777777 !important;
+    -webkit-text-fill-color: #777777 !important;
     opacity: 1 !important;
 }
 
 [data-testid="stTextInput"] div[data-baseweb="input"] button {
-    background: transparent !important;
+    background: #ffffff !important;
     border: none !important;
-    color: white !important;
+    color: #000000 !important;
     box-shadow: none !important;
     border-radius: 0 !important;
 }
 
 [data-testid="stTextInput"] button svg {
-    color: white !important;
+    color: #000000 !important;
     fill: none !important;
 }
 
@@ -149,8 +152,8 @@ header[data-testid="stHeader"] {
 }
 
 .stTextInput input:focus {
-    border: 1px solid #b56cff !important;
-    box-shadow: 0 0 12px #874bff !important;
+    border: none !important;
+    box-shadow: none !important;
 }
 
 .stButton button {

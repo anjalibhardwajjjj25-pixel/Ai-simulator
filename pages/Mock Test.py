@@ -93,16 +93,29 @@ header[data-testid="stHeader"] {
     color: #e5dcff !important;
 }
 
-/* Text Area */
-.stTextArea textarea {
-    background: rgba(255,255,255,0.08) !important;
-    color: white !important;
+/* Text Area Background and Typing Text */
+[data-testid="stTextArea"] textarea {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
     border: 1px solid #7651bd !important;
     border-radius: 12px !important;
+    caret-color: #000000 !important;
+    opacity: 1 !important;
+}
+
+/* Placeholder */
+[data-testid="stTextArea"] textarea::placeholder {
+    color: #777777 !important;
+    -webkit-text-fill-color: #777777 !important;
+    opacity: 1 !important;
 }
 
 /* Text Area Focus */
-.stTextArea textarea:focus {
+[data-testid="stTextArea"] textarea:focus {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
     border: 1px solid #b56cff !important;
     box-shadow: 0 0 12px #874bff !important;
 }
