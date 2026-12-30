@@ -16,7 +16,10 @@ st.set_page_config(
 
 # ---------------- IMPORT QUESTION BANK ----------------
 
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.append(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+)
+
 from question_bank import get_questions
 
 
@@ -142,17 +145,40 @@ header[data-testid="stHeader"] {
 
 # ---------------- LOGIN VERIFICATION ----------------
 
-if not st.session_state.get("user", False):
+if not st.session_state.get("user"):
     st.error("⚠️ First Login!")
     st.stop()
 
 
 # ---------------- MONGODB CONNECTION ----------------
 
-conn = pymongo.MongoClient(st.secrets["mongo"]["***REMOVED***ser:anjalibhardwaj2526@cluster0.uem1qrf.mongodb.net/"])
+@st.cache_resource
+def get_database():
 
-mydb = conn["iter"]
-table = mydb["user_info"]
+    conn = pymongo.MongoClient(
+        st.secrets["mongo"]["uri"],
+        serverSelectionTimeoutMS=5000
+    )
+
+    conn.admin.command("ping")
+
+    mydb = conn["iter"]
+    table = mydb["user_info"]
+
+    return table
+
+
+try:
+    table = get_database()
+
+except Exception as e:
+    st.error(
+        f"Database connection failed: {type(e).__name__}: {e}"
+    )
+    st.stop()
+
+
+# ---------------- FETCH USER ----------------
 
 user = table.find_one({
     "user_name": st.session_state["user"]
@@ -162,7 +188,11 @@ if user is None:
     st.error("User not found!")
     st.stop()
 
-domain = user["domain"]
+domain = user.get("domain", "")
+
+if not domain:
+    st.error("Your profile domain is missing. Please update your profile.")
+    st.stop()
 
 
 # ---------------- INITIALIZE QUESTIONS ----------------
@@ -218,8 +248,6 @@ if not st.session_state.get("test_submitted", False):
     progress = (st.session_state.q_index + 1) / len(questions)
     progress = max(0.0, min(1.0, progress))
 
-    # Removed separate glass-card opening HTML
-
     st.subheader(
         f"📝 Question {st.session_state.q_index + 1} of {len(questions)}"
     )
@@ -239,8 +267,6 @@ if not st.session_state.get("test_submitted", False):
         height=200,
         key=f"answer_{st.session_state.test_id}_{current}"
     )
-
-    # Removed separate glass-card closing HTML
 
     # Previous and Next Buttons
 
@@ -283,7 +309,8 @@ if not st.session_state.get("test_submitted", False):
                 user_vectors = tfidf.transform(user_answers)
 
                 similarity = cosine_similarity(
-                    expected_vectors, user_vectors
+                    expected_vectors,
+                    user_vectors
                 )
 
                 scores = []
@@ -380,8 +407,6 @@ if st.session_state.get("test_submitted", False):
 
     if st.button("🔄 START NEW TEST"):
 
-        # Clear Previous Test Data
-
         st.session_state.pop("questions", None)
         st.session_state.pop("answers", None)
         st.session_state.pop("q_index", None)
@@ -391,11 +416,7 @@ if st.session_state.get("test_submitted", False):
         st.session_state.pop("result_user_answers", None)
         st.session_state.pop("interview_score", None)
 
-        # Reset Test Status
-
         st.session_state["test_submitted"] = False
-
-        # Generate Fresh Test
 
         st.session_state["test_id"] += 1
 
